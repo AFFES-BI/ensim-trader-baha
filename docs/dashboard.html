@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ENSIM Trade Center — mon tableau de bord</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --grid:#e1e0d9; --ring:rgba(11,11,11,.10);
+          --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --grid:#2c2c2a; --ring:rgba(255,255,255,.10);
+            --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; }
+  }
+  body { margin:0; padding:16px; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1100px; margin:auto; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:28px 0 4px; }
+  p.q { color:var(--ink2); margin:0 0 10px; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  .card { background:var(--surface); border:1px solid var(--ring); border-radius:8px; padding:12px; min-width:0; }
+  .card small { color:var(--ink2); display:block; }
+  .big { font-size:26px; font-weight:600; }
+  .chart { position:relative; height:280px; } .chart.short { height:220px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th,td { text-align:right; padding:5px 8px; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  th:first-child,td:first-child, td.why { text-align:left; }
+  td.why { white-space:normal; min-width:260px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ENSIM Trade Center — mon tableau de bord</h1>
+  <p class="q" id="status">Chargement…</p>
+
+  <h2>1. Que dois-je faire au prochain tick ?</h2>
+  <p class="q">Signal entre −1 (vendre 100 unités) et +1 (acheter 100 unités), avec sa raison.</p>
+  <div class="grid" id="decisionCards"></div>
+
+  <h2>2. Signal par produit : prix observé, modèle et prévision</h2>
+  <p class="q">La partie en pointillés après le dernier prix observé est la prévision utilisée par l'algorithme.</p>
+  <div id="signalCharts"></div>
+
+  <h2>3. Performance réelle face aux trois traders de référence</h2>
+  <p class="q">Base 100 au premier tick enregistré après inscription : tout le monde est comparé sur la même période.</p>
+  <div class="grid" id="kpis"></div>
+  <div class="card" style="margin-top:12px"><div class="chart"><canvas id="live"></canvas></div><small id="liveNote"></small></div>
+
+  <h2>4. Risque réel : perte depuis le dernier sommet (drawdown)</h2>
+  <p class="q">Un rendement élevé avec de grosses chutes n'est pas équivalent à un rendement régulier.</p>
+  <div class="card"><div class="chart short"><canvas id="liveDD"></canvas></div></div>
+
+  <h2>5. Backtest (simulation sur le passé, pas des gains réels)</h2>
+  <p class="q">Chaque décision n'utilise que les prix antérieurs. Mon impact sur le prix du marché n'est pas simulé. Les courbes des références sont des moyennes de 200 tirages ; le tableau donne la moyenne des mesures de chaque tirage, donc leurs drawdowns y sont plus forts que sur la courbe.</p>
+  <div class="card"><small>Valeur totale simulée</small><div class="chart"><canvas id="bt"></canvas></div></div>
+  <div class="card" style="margin-top:12px"><small>Drawdown simulé</small><div class="chart short"><canvas id="btDD"></canvas></div></div>
+  <div class="card scroll" style="margin-top:12px"><table id="btTable"></table></div>
+
+  <h2>6. Journal des décisions</h2>
+  <p class="q">Une ligne par tick de marché, la plus récente en haut.</p>
+  <div class="card scroll"><table id="log"></table></div>
+</main>
+
+<script>
+const BASE = "https://raw.githubusercontent.com/exofri/ensim-trade-center/refs/heads/main";
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const $ = id => document.getElementById(id);
+const pct = v => v == null ? "—" : (v >= 0 ? "+" : "") + (100 * v).toFixed(1) + " %";
+const num = v => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+const get = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(url + " : " + r.status); return r.json(); });
+const SERIES = [["moi", "Moi (signal saisonnier)", "--s1"], ["random_trader", "random_trader", "--s2"],
+                ["random_buyer", "random_buyer", "--s3"], ["random_seller", "random_seller", "--s4"]];
+const NAMES = { saisonnier:"Saisonnier (le mien)", moyenne_mobile:"Moyenne mobile", retour_moyenne:"Retour à la moyenne",
+                bollinger:"Bollinger", momentum:"Momentum", lissage_exp:"Lissage exponentiel", conserver:"Ne rien faire",
+                random_trader:"random_trader", random_buyer:"random_buyer", random_seller:"random_seller" };
+
+function drawdown(values) { let peak = -Infinity; return values.map(v => { peak = Math.max(peak, v); return 100 * (v / peak - 1); }); }
+
+function lineChart(id, labels, datasets, yTitle) {
+  new Chart($(id), {
+    type: "line",
+    data: { labels, datasets: datasets.map(d => ({ borderWidth: 2, pointRadius: labels.length < 15 ? 4 : 0, pointHitRadius: 8,
+                                                   borderColor: d.color, backgroundColor: d.color, ...d })) },
+    options: {
+      maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: css("--ink2"), usePointStyle: true, pointStyle: "line" } } },
+      scales: {
+        x: { title: { display: true, text: "tick", color: css("--ink2") }, ticks: { color: css("--ink2"), maxTicksLimit: 10 }, grid: { display: false } },
+        y: { title: { display: true, text: yTitle, color: css("--ink2") }, ticks: { color: css("--ink2") }, grid: { color: css("--grid") } }
+      }
+    }
+  });
+}
+
+function table(id, head, rows) {
+  const t = $(id); t.replaceChildren();
+  [head, ...rows].forEach((cells, i) => {
+    const tr = t.insertRow();
+    cells.forEach(c => {
+      const el = document.createElement(i ? "td" : "th");
+      el.textContent = c; if (String(c).length > 40) el.className = "why"; tr.appendChild(el);
+    });
+  });
+}
+
+function card(parent, title, big, note) {
+  const d = document.createElement("div"); d.className = "card";
+  [["small", title], ["div", big], ["small", note]].forEach(([tag, text], i) => {
+    const e = document.createElement(tag); e.textContent = text; if (i === 1) e.className = "big"; d.appendChild(e);
+  });
+  $(parent).appendChild(d);
+}
+
+async function main() {
+  const [signal, log, bt, market] = await Promise.all([
+    get("data/signal.json"), get("data/decision_log.json"), get("data/backtest.json"), get(BASE + "/docs/data/market.json")]);
+  let holdings = null;
+  if (signal.trader_id) holdings = await get(BASE + "/traders/" + signal.trader_id + "/holdings.json");
+  const products = market.products, last = market.history.at(-1), latest = log.at(-1);
+
+  let status = `Dernier tick du marché : ${last.t} (${new Date(last.timestamp).toLocaleString("fr-FR")}). `
+             + `Signal calculé le ${new Date(signal.updated_at).toLocaleString("fr-FR")}.`;
+  if (latest.t < last.t) status += ` ⚠ Le signal date de ${last.t - latest.t} tick(s) : relancer l'algorithme.`;
+  if (!holdings) status += " ⚠ Pas encore inscrit (TRADER_ID vide) : portefeuille de départ simulé.";
+  $("status").textContent = status;
+
+  // 1. Decision
+  products.forEach(p => {
+    const d = latest.decision[p];
+    const action = d > 0 ? `▲ Acheter ${Math.round(100 * d)}` : d < 0 ? `▼ Vendre ${Math.round(-100 * d)}` : "■ Conserver";
+    const held = holdings ? ` · détenu : ${num(holdings.products[p])}` : "";
+    card("decisionCards", `Produit ${p} · prix ${last[p].toFixed(3)}${held}`, action, signal.products[p].reason);
+  });
+
+  // 2. Signal
+  products.forEach(p => {
+    const s = signal.products[p]; if (!s.model) return;
+    const box = document.createElement("div"); box.className = "card"; box.style.marginBottom = "12px";
+    const title = document.createElement("small");
+    title.textContent = `Produit ${p} — cycle ≈ ${s.period} ticks, R² = ${s.r2}, variation prévue : ${pct(s.expected_return)}`;
+    const wrap = document.createElement("div"); wrap.className = "chart short";
+    const cv = document.createElement("canvas"); cv.id = "sig" + p; wrap.appendChild(cv); box.append(title, wrap);
+    $("signalCharts").appendChild(box);
+    const obs = new Map(market.history.map(r => [r.t, r[p]])), fit = new Map(s.model.map(m => [m.t, m.price]));
+    const labels = s.model.map(m => m.t);
+    lineChart(cv.id, labels, [
+      { label: "Prix observé", data: labels.map(t => obs.get(t) ?? null), color: css("--s1") },
+      { label: "Modèle et prévision", data: labels.map(t => fit.get(t)), color: css("--s2"), borderDash: [6, 4] }], "prix");
+  });
+
+  // 3 et 4. Reel
+  const live = log.filter(r => r.registered && SERIES.slice(1).every(([k]) => k in r.baselines));
+  if (live.length) {
+    const raw = SERIES.map(([k]) => live.map(r => k === "moi" ? r.total_value : r.baselines[k]));
+    const ticks = live.map(r => r.t);
+    lineChart("live", ticks, SERIES.map(([, label, c], i) => ({ label, color: css(c), data: raw[i].map(v => 100 * v / raw[i][0]) })), "base 100");
+    lineChart("liveDD", ticks, SERIES.map(([, label, c], i) => ({ label, color: css(c), data: drawdown(raw[i]) })), "drawdown (%)");
+    const perf = raw.map(s => s.at(-1) / s[0] - 1);
+    const returns = raw[0].slice(1).map((v, i) => v / raw[0][i] - 1);
+    const mean = returns.reduce((a, b) => a + b, 0) / (returns.length || 1);
+    const vol = returns.length > 1 ? Math.sqrt(returns.reduce((a, b) => a + (b - mean) ** 2, 0) / returns.length) : null;
+    card("kpis", "Valeur totale", num(raw[0].at(-1)), `rendement depuis le tick ${ticks[0]} : ${pct(perf[0])}`);
+    card("kpis", "Écart au meilleur trader de référence", (100 * (perf[0] - Math.max(...perf.slice(1)))).toFixed(1) + " pts", "rendement moi − rendement référence");
+    card("kpis", "Pire drawdown", Math.min(...drawdown(raw[0])).toFixed(1) + " %", "plus forte chute depuis un sommet");
+    card("kpis", "Volatilité par relevé", vol == null ? "—" : (100 * vol).toFixed(2) + " %", "écart-type des variations de valeur");
+    $("liveNote").textContent = `${live.length} relevé(s) enregistré(s).`;
+  } else {
+    $("liveNote").textContent = "Aucune donnée réelle pour l'instant : renseigner TRADER_ID après l'inscription, puis laisser tourner le workflow.";
+  }
+
+  // 5. Backtest
+  const sets = SERIES.map(([k, label, c]) => ({ key: k === "moi" ? "saisonnier" : k, label, color: css(c) }));
+  lineChart("bt", bt.ticks, sets.map(s => ({ label: s.label, color: s.color, data: bt.strategies[s.key].values })), "valeur totale");
+  lineChart("btDD", bt.ticks, sets.map(s => ({ label: s.label, color: s.color, data: drawdown(bt.strategies[s.key].values) })), "drawdown (%)");
+  table("btTable", ["Stratégie", "Valeur finale", "Rendement", "Volatilité / tick", "Pire drawdown", "Rendement / risque"],
+    Object.entries(bt.strategies).sort((a, b) => b[1].final_value - a[1].final_value).map(([k, s]) =>
+      [NAMES[k] || k, num(s.final_value), pct(s.total_return), (100 * s.volatility).toFixed(2) + " %", pct(s.max_drawdown), s.return_per_risk.toFixed(3)]));
+
+  // 6. Journal
+  table("log", ["Tick vu", "Valeur", "Argent", ...products.map(p => "Ordre " + p), ...products.map(p => "Raison " + p)],
+    [...log].reverse().slice(0, 100).map(r => [r.registered ? r.t : r.t + " (simulé)", num(r.total_value), num(r.money),
+      ...products.map(p => r.decision[p]), ...products.map(p => r.details[p].reason)]));
+}
+main().catch(e => { $("status").textContent = "Impossible de charger les données : " + e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Feed sanity check</title></head>
+<body>
+  <h1>Feed sanity check — not your dashboard</h1>
+  <p>This just confirms the two feed URLs actually return real data. The real dashboard is <a href="dashboard.html">dashboard.html</a>.</p>
+  <pre id="out">Loading...</pre>
+<script>
+const BASE = "https://raw.githubusercontent.com/exofri/ensim-trade-center/refs/heads/main";
+const MARKET_URL = BASE + "/docs/data/market.json";
+// L'identifiant vient de signal.json (ecrit par algorithm.py a partir de TRADER_ID).
+fetch("data/signal.json").then(r => r.json())
+  .then(signal => Promise.all([
+    fetch(MARKET_URL).then(r => r.json()),
+    signal.trader_id
+      ? fetch(BASE + "/traders/" + signal.trader_id + "/holdings.json").then(r => r.json())
+      : Promise.resolve("TRADER_ID vide : pas encore inscrit aupres de l'organisateur")
+  ]))
+  .then(([market, holdings]) => {
+    document.getElementById('out').textContent =
+      'MARKET:\n' + JSON.stringify(market, null, 2) + '\n\nHOLDINGS:\n' + JSON.stringify(holdings, null, 2);
+  })
+  .catch(err => { document.getElementById('out').textContent = 'Could not load data: ' + err; });
+</script>
+</body>
+</html>
