@@ -31,7 +31,7 @@
 <body>
 <main>
   <h1>ENSIM Trade Center — mon tableau de bord</h1>
-  <p class="q" id="status">Chargement…</p>
+  <p class="q" id="status"></p>
 
   <h2>1. Que dois-je faire au prochain tick ?</h2>
   <p class="q">Signal entre −1 (vendre 100 unités) et +1 (acheter 100 unités), avec sa raison.</p>
@@ -118,12 +118,6 @@ async function main() {
   let holdings = null;
   if (signal.trader_id) holdings = await get(BASE + "/traders/" + signal.trader_id + "/holdings.json");
   const products = market.products, last = market.history.at(-1), latest = log.at(-1);
-
-  let status = `Dernier tick du marché : ${last.t} (${new Date(last.timestamp).toLocaleString("fr-FR")}). `
-             + `Signal calculé le ${new Date(signal.updated_at).toLocaleString("fr-FR")}.`;
-  if (latest.t < last.t) status += ` ⚠ Le signal date de ${last.t - latest.t} tick(s) : relancer l'algorithme.`;
-  if (!holdings) status += " ⚠ Pas encore inscrit (TRADER_ID vide) : portefeuille de départ simulé.";
-  $("status").textContent = status;
 
   // 1. Decision
   products.forEach(p => {
