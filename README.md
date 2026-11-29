@@ -1,30 +1,21 @@
-# ENSIM Trade Center — trader
+# ensim-trader-baha
 
-| Fichier | Rôle |
-|---|---|
-| `decision.json` | La décision lue par le marché à chaque tick |
-| `scripts/algorithm.py` | Calcule le signal, écrit la décision et le journal |
-| `scripts/backtest.py` | Compare les signaux sur le passé |
-| `.github/workflows/auto_decide.yml` | Exécution toutes les 30 minutes |
-| `docs/dashboard.html` | Tableau de bord |
-| `docs/index.html` | Test des flux (sanity check) |
-| `REPORT.md` | Rapport |
+## Tableau de bord
 
-## Lancer en local
+[Ouvrir le tableau de bord](https://affes-bi.github.io/ensim-trader-baha/dashboard.html)
 
-    pip install requests numpy
-    python scripts/algorithm.py
-    python scripts/backtest.py
-    python -m http.server 8765 --directory docs
+Ce tableau de bord m'aide à suivre et à justifier mes ordres d'achat et de vente sur les
+produits A, B et C du marché ENSIM Trade Center. Il montre la décision du moment et sa
+raison, les prix observés face à mon modèle, ma performance et mon risque (drawdown,
+volatilité) face aux trois traders aléatoires, un backtest et le journal des décisions.
+Les prix viennent des fichiers JSON publics de l'organisateur. `scripts/algorithm.py`
+ajuste une tendance et un cycle sur les prix passés, puis écrit `decision.json`. Une
+GitHub Action est programmée pour le relancer toutes les 30 minutes. Le backtest est une
+simulation, produite par `scripts/backtest.py`, et non des gains réels.
 
-Puis ouvrir http://localhost:8765/dashboard.html
+[Page de test des flux](https://affes-bi.github.io/ensim-trader-baha/) (vérification demandée
+par le manuel).
 
-## Mise en ligne
+## Rapport
 
-1. Créer un dépôt GitHub **public** et y pousser ce dossier (branche `main`).
-2. Envoyer à l'organisateur l'URL
-   `https://raw.githubusercontent.com/<utilisateur>/<depot>/main/decision.json`
-3. Reporter l'identifiant reçu dans `TRADER_ID` (`scripts/algorithm.py`).
-4. Settings → Actions → General → Workflow permissions → Read and write → Save.
-5. Onglet Actions → « Auto decide » → Run workflow.
-6. Settings → Pages → branche `main`, dossier `/docs`.
+[Consulter mon rapport](REPORT.md)
