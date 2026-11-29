@@ -61,6 +61,10 @@ Le code public du marché montre qu'un prix mélange une tendance
 cyclique, l'effet de la demande et du bruit. Les paramètres sont secrets et sont
 estimés ici à partir des prix observés uniquement.
 
+**Mon rôle :** l'automatisation exécute, mais les choix restent les miens : modèle, seuils,
+horizon, réserve. Je dois arrêter le workflow et décider à la main si le prix
+s'écarte durablement du modèle ou si le R² chute.
+
 ## 5. Évaluation (backtest)
 
 Simulation à partir du tick 60, capital initial de 1000 d'argent et 1000 unités
@@ -98,22 +102,7 @@ ne prouve pas qu'aucun autre réglage ne ferait mieux.
 L'horizon 0,375 fait mieux sur ce passé. Je garde 0,25 : choisir le meilleur
 réglage après coup serait du sur-ajustement. C'est le paramètre le plus sensible.
 
-## 6. Limites
-
-- La **famille** de modèle a été choisie après avoir vu tout l'historique : le
-  backtest est probablement optimiste.
-- Mon propre effet sur la demande, donc sur les prix, n'est pas simulé.
-- Si l'organisateur change un prix ou la formule, le modèle se trompera pendant
-  un moment. Le seuil de R² ne détecte que les ruptures importantes. Il faut
-  surveiller l'écart prix / modèle sur le dashboard.
-- Si beaucoup de traders suivent le même cycle, les prix peuvent se déformer.
-- `apply_budget_guard` (fourni) juge un produit à la fois ; `main` déduit donc
-  les dépenses prévues avant de passer au produit suivant. L'argent des ventes
-  du même tick n'est pas compté (choix prudent).
-- La comparaison au classement général est faussée par la date d'inscription ;
-  le dashboard compare donc tout le monde en base 100 depuis mon inscription.
-
-## 7. Le dashboard
+## 6. Le dashboard
 
 | Question de décision | Graphique | Pourquoi |
 |---|---|---|
@@ -123,13 +112,7 @@ réglage après coup serait du sur-ajustement. C'est le paramètre le plus sensi
 | À quel risque ? | Drawdown et volatilité | Distingue gain régulier et gain agité |
 | Qu'ai-je décidé et pourquoi ? | Tableau journal | Texte exact, vérifiable |
 
-## 8. Rôle de l'humain
-
-L'automatisation exécute, mais les choix restent les miens : modèle, seuils,
-horizon, réserve. Je dois arrêter le workflow et décider à la main si le prix
-s'écarte durablement du modèle ou si le R² chute.
-
-## 9. Résultats réels
+## 7. Résultats réels
 
 *À compléter après inscription et plusieurs ticks : rendement, drawdown, écart
 aux références, et épisodes notables du journal.*
