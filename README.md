@@ -13,9 +13,6 @@ ajuste une tendance et un cycle sur les prix passés, puis écrit `decision.json
 GitHub Action est programmée pour le relancer toutes les 30 minutes. Le backtest est une
 simulation, produite par `scripts/backtest.py`, et non des gains réels.
 
-[Page de test des flux](https://affes-bi.github.io/ensim-trader-baha/) (vérification demandée
-par le manuel).
-
 ## Rapport
 
 [Consulter mon rapport](REPORT.md)
