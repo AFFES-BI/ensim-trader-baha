@@ -11,7 +11,7 @@ import requests
 
 # Mettre ici l'identifiant donne par l'organisateur (dossier traders/<id>/).
 # Tant qu'il est vide, on simule le portefeuille de depart (1000 + 1000 de chaque).
-TRADER_ID = ""
+TRADER_ID = "baha_affes"
 
 BASE_URL = "https://raw.githubusercontent.com/exofri/ensim-trade-center/refs/heads/main"
 MARKET_URL = f"{BASE_URL}/docs/data/market.json"
