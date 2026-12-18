@@ -2266,5 +2266,59 @@
     "reason": "vente : -8.0% prevu sur 6 ticks (cycle 24, R2=1.00)"
    }
   }
+ },
+ {
+  "t": 436,
+  "market_time": "2026-12-18T14:35:32Z",
+  "decided_at": "2026-12-18T16:00:11Z",
+  "registered": true,
+  "prices": {
+   "A": 5.3338,
+   "B": 11.3464,
+   "C": 0.7098
+  },
+  "money": 1139.59,
+  "holdings": {
+   "A": 1835.1,
+   "B": 882.5,
+   "C": 115.5
+  },
+  "total_value": 21022.82,
+  "baselines": {
+   "random_trader": 19042.48,
+   "random_buyer": 18293.03,
+   "random_seller": 18005.8
+  },
+  "decision": {
+   "A": 1.0,
+   "B": 0.49,
+   "C": -0.621
+  },
+  "details": {
+   "A": {
+    "signal": 1.0,
+    "period": 48.0,
+    "r2": 0.979,
+    "horizon": 12,
+    "expected_return": 0.0403,
+    "reason": "achat : +4.0% prevu sur 12 ticks (cycle 48, R2=0.98)"
+   },
+   "B": {
+    "signal": 1.0,
+    "period": 95.5,
+    "r2": 0.989,
+    "horizon": 24,
+    "expected_return": 0.06,
+    "reason": "achat : +6.0% prevu sur 24 ticks (cycle 95.5, R2=0.99) | limite par le portefeuille a +0.49"
+   },
+   "C": {
+    "signal": -0.621,
+    "period": 24.0,
+    "r2": 0.998,
+    "horizon": 6,
+    "expected_return": -0.0249,
+    "reason": "vente : -2.5% prevu sur 6 ticks (cycle 24, R2=1.00)"
+   }
+  }
  }
 ]
